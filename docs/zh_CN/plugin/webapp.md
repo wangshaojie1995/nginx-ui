@@ -119,6 +119,30 @@ const socket = registry.wsUrl ? new WebSocket(registry.wsUrl('/events')) : undef
 
 `registerSettingsPanel(component)` 用你自己的组件替换根据 `settings_schema` 生成的表单。组件会收到当前值 `settings`，以及 `save(settings)`，后者保存新值并把它们发给进程。
 
+清单声明了 `settings_schema.test` 时，组件还会收到 `test(settings)`。它请求进程[测试这些设置](./lifecycle.md#testing-settings)但不保存，并以 `{ ok, message, field? }` 完成。它从不拒绝：调用失败、测试被拒绝或插件出错，都会以 `ok: false` 完成。把 `settings` 中的密钥保留为占位内容，即可用已存储的密钥测试。清单没有声明测试或 Nginx UI 版本较旧时，`test` 为 `undefined`，所以显示“测试”按钮前要先检查它：
+
+```vue
+<script setup lang="ts">
+import type { SettingsPanelProps } from '@nginxui/plugin-sdk'
+import { ref } from 'vue'
+
+const props = defineProps<SettingsPanelProps>()
+const result = ref<string>()
+
+async function runTest() {
+  const outcome = await props.test!({ ...props.settings })
+  result.value = outcome.ok ? 'Connected' : outcome.message
+}
+</script>
+
+<template>
+  <button v-if="props.test" @click="runTest">Test</button>
+  <p v-if="result">{{ result }}</p>
+</template>
+```
+
+不要自己添加用已存储密钥做测试的 HTTP 接口，原因参见[测试设置](./lifecycle.md#testing-settings)。
+
 ### 宿主对话框 {#host-dialogs}
 
 `window.NginxUI.shared.ui` 提供了浏览器包可以复用的 Nginx UI 对话框。`openDnsCredentialEditor()` 打开 DNS 凭据编辑器，返回新建的凭据，用户取消时返回 `undefined`。调用前请先检查该成员是否存在。
